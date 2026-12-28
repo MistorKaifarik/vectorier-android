@@ -30,6 +30,19 @@ jobs:
           unzip -q Vectorier-Android-source-code.2.zip -d project
           unzip -q Vectorier-Android-data.zip -d project
 
+      - name: Locate Android project
+        id: locate
+        run: |
+          PROJECT_FILE="$(find project -type f -name 'Vectorier.Android.csproj' -print -quit)"
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: Vectorier.Android.csproj was not found."
+            echo "Extracted files:"
+            find project -maxdepth 5 -type f | head -200
+            exit 1
+          fi
+          echo "project_file=$PROJECT_FILE" >> "$GITHUB_OUTPUT"
+          echo "Found Android project: $PROJECT_FILE"
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -45,11 +58,11 @@ jobs:
         run: dotnet workload install android
 
       - name: Restore project
-        run: dotnet restore project/Vectorier.Android/Vectorier.Android.csproj
+        run: dotnet restore "${{ steps.locate.outputs.project_file }}"
 
       - name: Build APK
         run: |
-          dotnet publish project/Vectorier.Android/Vectorier.Android.csproj \
+          dotnet publish "${{ steps.locate.outputs.project_file }}" \
             -c Release \
             -f net10.0-android \
             -p:AndroidPackageFormat=apk
@@ -58,5 +71,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Vectorier-Android-APK
-          path: project/Vectorier.Android/bin/Release/net10.0-android/publish/*.apk
+          path: '**/bin/Release/net10.0-android/publish/*.apk'
           if-no-files-found: error
