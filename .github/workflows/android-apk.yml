@@ -1,1 +1,60 @@
 
+name: Build Vectorier Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download source and data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.8-android-prep \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "Vectorier-Android-source-code.zip" \
+            --pattern "Vectorier-Android-data.zip"
+
+      - name: Extract archives
+        run: |
+          mkdir project
+          unzip -q Vectorier-Android-source-code.zip -d project
+          unzip -q Vectorier-Android-data.zip -d project
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Android workload
+        run: dotnet workload install android
+
+      - name: Build APK
+        run: |
+          dotnet publish project/Vectorier.Android/Vectorier.Android.csproj \
+            -c Release \
+            -f net10.0-android \
+            -p:AndroidPackageFormat=apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vectorier-Android-APK
+          path: project/Vectorier.Android/bin/Release/net10.0-android/publish/*.apk
+          if-no-files-found: error
+
